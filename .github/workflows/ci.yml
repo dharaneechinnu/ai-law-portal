@@ -45,7 +45,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: Run tests
-        run: pytest -q -p no:warnings
+        run: python -m pytest -q -p no:warnings  # -m puts backend/ on the path, like running pytest from there locally
 
   frontend:
     name: Frontend type-check and build
