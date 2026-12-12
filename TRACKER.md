@@ -16,6 +16,9 @@ Status: `[x]` done · `[~]` scaffolded (structure exists, logic pending) · `[ ]
 ## Sprint 1 — Auth + Matter + Document + RAG
 
 - [x] **Auth & sessions** — Email/password login; the JWT lives in an HttpOnly, SameSite=Lax session cookie (never in JS/localStorage); `/api/auth/login`, `/logout`, `/me`. Bearer header still accepted for API clients/tests.
+      Failed sign-ins are limited (default 5 per email + address in 15 minutes, 50 per address), returning 429 with Retry-After.
+      A weak or default `SECRET_KEY` stops the app unless `APP_ENV=development`; optional `ENCRYPTION_KEY` keeps stored provider keys
+      independent of `SECRET_KEY`.
       Branded, animated sign-in, invite-activation and first-run setup screens (desktop and mobile).
 - [x] **Firm setup & user access (admin)** — First-run `/setup` registers the firm and its first admin (refused once any user exists).
       Admin "Team & access" panel creates logins (one-time invite link valid 7 days, or temporary password), changes roles,
@@ -166,6 +169,8 @@ Status: `[x]` done · `[~]` scaffolded (structure exists, logic pending) · `[ ]
       Customize → now every card is moved, resized (width and height) and hidden directly; saved per user), matters, matter workspace, clients, people, tasks, calendar, legal intelligence, approvals (stamp animation),
       analytics, settings (section nav), team & access, account. Sign-in and sign-up keep their existing split-screen design.
 - [ ] Frontend tests for the new shell and pages (verified so far with scripted browser runs only).
+- [x] **CI** — GitHub Actions (`.github/workflows/ci.yml`) runs the backend tests against Postgres + pgvector and the frontend
+      type-check and build on every pull request and push to main.
 
 ## Role gaps — planned (from the Partner / Lawyer / Associate / Paralegal review)
 
