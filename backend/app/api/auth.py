@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.db import get_db
+from app.core.rate_limit import FailureLimiter
 from app.core.security import clear_session_cookie, set_session_cookie, verify_password
 from app.models import User
 from app.schemas import (AcceptInviteIn, InviteInfo, LoginIn, ProfileUpdate, SessionOut, SetupIn, SetupStatus,
@@ -12,6 +14,12 @@ from app.services import users as users_svc
 from app.models import Firm
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Failed sign-ins are counted per account + client address, and per client address alone (10x the limit, to slow
+# password spraying across many accounts). A correct password clears that account's count.
+_window = settings.login_window_minutes * 60
+account_limiter = FailureLimiter(settings.login_max_failures, _window)
+address_limiter = FailureLimiter(settings.login_max_failures * 10, _window)
 
 
 def user_out(u: User) -> UserOut:
@@ -25,10 +33,22 @@ def user_out(u: User) -> UserOut:
 
 
 @router.post("/login", response_model=SessionOut)
-def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == body.email.lower()))
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    email = body.email.lower()
+    address = request.client.host if request.client else "unknown"
+    account_key, address_key = f"{email}|{address}", address
+    wait = max(account_limiter.retry_after(account_key), address_limiter.retry_after(address_key))
+    if wait:
+        minutes = max(1, -(-wait // 60))
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            f"Too many failed sign-in attempts. Try again in {minutes} minute{'s' if minutes > 1 else ''}.",
+                            headers={"Retry-After": str(wait)})
+    user = db.scalar(select(User).where(User.email == email))
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
+        account_limiter.record_failure(account_key)
+        address_limiter.record_failure(address_key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    account_limiter.reset(account_key)
     users_svc.record_login(db, user)
     set_session_cookie(response, str(user.id))
     return SessionOut(user=user_out(user))
