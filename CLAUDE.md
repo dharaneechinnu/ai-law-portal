@@ -47,7 +47,7 @@ frontend/src/
    `LegalDataProvider`, `CalendarProvider`, `EmailProvider` (`backend/app/providers/base.py`) — never on a vendor SDK directly.
    Vendor-specific logic stays inside its adapter.
 2. **No secrets in env or the browser.** LLM, embedding, eCourts, calendar and email credentials are entered in the Settings page,
-   stored encrypted in the DB, and never returned to the frontend. `.env` holds only DB URL, secret key, CORS origins,
+   stored encrypted in the DB, and never returned to the frontend. `.env` holds only DB URL, secret key, optional encryption key, CORS origins,
    storage dir, embedding dim.
 3. **The LLM never decides permissions.** A server-side policy engine returns `ALLOWED` / `APPROVAL_REQUIRED` / `DISABLED`
    per action (user role, agent policy, temp overrides, protected resources). Agents call application services only, through
@@ -96,7 +96,9 @@ frontend/src/
   every signed-in page restyled full width. Dashboard cards are always movable, resizable (w 3-12 cols, h 2-8 rows) and
   hideable; layout saved in `users.dashboard_layout`. `dark:` follows the app theme class (`@custom-variant` in `index.css`).
 - Not yet: Google/Outlook calendar, storage settings, data retention, API keys, scheduled eCourts sync, emailed reminders,
-  frontend tests. Backend tests: `pytest` in backend/ (36 tests, own `ai_law_test` DB).
+  frontend tests. Backend tests: `pytest` in backend/ (own `ai_law_test` DB), also run by GitHub Actions on every PR.
+- Security: sign-in attempt limit (`core/rate_limit.py`), startup check refuses a weak `SECRET_KEY` outside `APP_ENV=development`,
+  optional `ENCRYPTION_KEY` for stored provider keys (falls back to the SECRET_KEY-derived key).
 - Blocked on user: choice of a tool-calling LLM + embedding model (nothing configured in Settings > AI providers yet);
   eCourts base URL, endpoint paths and a sample response.
 

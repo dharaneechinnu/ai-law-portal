@@ -254,11 +254,17 @@ The suite creates a separate `ai_law_test` database on the same Postgres server 
 migrations on every run), so your working data is never touched. It covers tasks, hearings, calendar, people,
 reminders, the briefing, the AI policy engine, approvals, kill switch, overrides, agents (with a scripted model),
 the append-only audit log, firm settings and analytics.
+GitHub Actions runs the same suite (and the frontend build) on every pull request; see `.github/workflows/ci.yml`.
 
 ## Configuration
 LLM, embedding and eCourts credentials are entered in the Settings page and stored
 encrypted in the database. They are never sent to the browser. Only DB, secret key,
 CORS origins, storage dir and embedding dimension (default 768) come from `.env`.
+
+`SECRET_KEY` must be at least 32 random characters. With the default `APP_ENV=development` a weak key only logs a
+warning; any other `APP_ENV` refuses to start with one. Provider keys are encrypted with `ENCRYPTION_KEY` when it is set,
+otherwise with a key derived from `SECRET_KEY`. Failed sign-ins are paused after `LOGIN_MAX_FAILURES` (default 5) tries
+per email and address within `LOGIN_WINDOW_MINUTES` (default 15). See `.env.example`.
 
 ## Project status (summary)
 | Area | Status |

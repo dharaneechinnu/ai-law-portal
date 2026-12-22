@@ -11,11 +11,13 @@ from app.api import (
 from app.core import scheduler
 from app.core.config import settings
 from app.core.db import SessionLocal
+from app.core.security import check_secret_config
 from app.services import agent_runtime
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    check_secret_config()
     try:
         with SessionLocal() as db:
             agent_runtime.ensure_registry(db)
